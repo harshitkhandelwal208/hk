@@ -9,7 +9,19 @@ Yes. The CPU engine is the main one. It picks the fastest kernels your processor
 Nothing to do: hk uses a CUDA or Vulkan device when there is one that takes the model and prints `[gpu] running on <device> (CUDA)` (or Vulkan). If a device exists but could not take the model it prints why (a format the device cannot decode yet, or not enough memory) and runs on the CPU; with no device it says nothing. A model larger than your video memory runs its leading layers on the device and the rest on the CPU; `-ngl N` sets the number of layers yourself, `-ngl 0` or `--backend cpu` forces the CPU, and `--backend cuda|vulkan` means "use it or fail".
 
 ### Does it work on Apple Silicon?
-It builds for macOS on ARM and uses the NEON kernels (with the dot product extension when the chip has it). That path has been cross compiled and its portable logic tested, but **not run on a Mac**. There is no Metal backend. If you try it, `zig build test -Doptimize=ReleaseFast` and `hk run model.hk "hi" --temp 0` are the two commands that tell us whether it works; please report what they print.
+CPU inference and experimental Metal GPU inference have been verified on one Apple M4 running macOS with Qwen3-0.6B.
+
+Build with Metal enabled using:
+
+    zig build -Dmetal-sdk="$(xcrun --sdk macosx --show-sdk-path)" -Doptimize=ReleaseFast
+
+Run a supported local model using:
+
+    ./zig-out/bin/hk run model.hk "Hello" --backend metal --temp 0
+
+Replace model.hk with the local model path.
+
+Metal currently supports dense Qwen3 inference with a single sequence. Quantized Metal kernels and automatic Metal selection are unsupported. Other Apple Silicon devices remain unverified.
 
 ### Why is my first prompt slow?
 The model file is memory mapped, so the first pass reads it from disk. After that the pages are in the operating system's cache. `hk benchmark model.hk` separates opening, first touch and warm reads.

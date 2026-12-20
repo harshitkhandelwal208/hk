@@ -138,7 +138,7 @@ pub const Model = struct {
             .cpu = cpu,
         };
 
-        if (opts.gpu != .off) m.tryGpu(opts, diag) catch |e| {
+        if (opts.gpu != .off) m.tryGpu(reader, opts, diag) catch |e| {
             if (opts.gpu == .on) {
                 diag.set("GPU requested but not usable: {s}", .{m.gpu_note orelse @errorName(e)});
                 m.setNote(null);
@@ -154,7 +154,15 @@ pub const Model = struct {
     }
 
     /// Plans and starts the device engine. On failure `gpu_note` says why and the model stays on the CPU.
-    fn tryGpu(self: *Model, opts: Options, diag: *Diag) !void {
+    fn tryGpu(
+        self: *Model,
+        reader: *const reader_mod.HKReader,
+        opts: Options,
+        diag: *Diag,
+    ) !void {
+        if (opts.backend == .metal)
+            return self.tryMetal(reader, opts);
+
         _ = diag;
         const vopts = gpu_mod.Options{ .n_batch = self.n_batch, .n_ctx = self.n_ctx, .slots = opts.gpu_slots, .device = opts.gpu_device };
         const copts = cuda_engine.Options{ .n_batch = self.n_batch, .n_ctx = self.n_ctx, .slots = opts.gpu_slots };
@@ -232,12 +240,69 @@ pub const Model = struct {
                 self.n_ctx = go.n_ctx;
                 self.setPartial(plan.layers);
             },
-            .cpu => unreachable,
+            .metal, .cpu => unreachable,
         }
     }
 
     /// Records that a device runs `layers` leading layers (0: the whole network). The default cache then holds only the
     /// layers the CPU runs.
+    fn tryMetal(
+        self: *Model,
+        reader: *const reader_mod.HKReader,
+        opts: Options,
+    ) !void {
+        if (comptime backend_mod.metal_enabled) {
+            if (opts.gpu_slots != 1) {
+                self.setNote("Experimental Metal supports exactly one active sequence");
+                return error.UnsupportedShape;
+            }
+
+            if (opts.gpu_device != null) {
+                self.setNote("Metal device selection is not supported yet");
+                return error.UnsupportedShape;
+            }
+
+            if (opts.gpu_layers) |n| {
+                if (n < self.cfg.n_layers) {
+                    self.setNote("Metal supports whole-network execution only");
+                    return error.UnsupportedShape;
+                }
+            }
+
+            if (backend_mod.caps.firstUnsupported(.metal, &self.weights) != null) {
+                self.setNote("Metal supports dense f32, f16 and bf16 weights only");
+                return error.UnsupportedType;
+            }
+
+            const eng = try self.allocator.create(
+                backend_mod.MetalEngine,
+            );
+            errdefer self.allocator.destroy(eng);
+
+            eng.* = backend_mod.MetalEngine.init(
+                self.allocator,
+                reader,
+                &self.weights,
+                self.cfg,
+                self.n_ctx,
+                self.n_batch,
+                self.inv_freq,
+                self.rope_mscale,
+            ) catch |err| {
+                var note: [128]u8 = undefined;
+                self.setNote(std.fmt.bufPrint(&note, "Metal: {s}", .{@errorName(err)}) catch "Metal initialization failed");
+                self.gpu_note_notable = true;
+                return err;
+            };
+
+            self.gpu = .{ .metal = eng };
+            self.setPartial(0);
+        } else {
+            self.setNote("Metal requires an Apple Silicon build with -Dmetal-sdk");
+            return error.NoDevice;
+        }
+    }
+
     fn setPartial(self: *Model, layers: usize) void {
         self.gpu_layers = layers;
         self.kv.first_layer = layers;

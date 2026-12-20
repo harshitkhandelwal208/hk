@@ -74,7 +74,7 @@ Plan items that say "retain the previous optimization" (§9.2, §15, §17, §20)
 | 9 | Tiled GEMV / decode | DONE (CPU) | fused QKV and gate/up, prefetch, futex-skipping pool, split-KV decode attention |
 | 9 | Sparse / Tensor Core / NPU GEMM | NOT STARTED | |
 | 10 | x86: generic, AVX2, AVX-VNNI, AVX512+VNNI | DONE / PARTIAL | `avx512`, `avx2vnni`, `avx2`, `generic`; run here: avx512/avx2/generic. **`avx2vnni` never run on real silicon.** No dedicated SSE4.2 level, AVX512-BF16, AMX |
-| 11 | ARM: NEON, dotprod | UNTESTED-HW | cross-compiled Linux+macOS; portable paths tested; **never run on ARM** |
+| 11 | ARM: NEON, dotprod | PARTIAL | Apple M4/macOS CPU inference and ReleaseFast tests passed; other ARM hardware not verified |
 | 11 | ARM FP16/BF16/SVE/SVE2 | NOT STARTED | |
 | 12–13 | RISC-V, LoongArch, POWER, s390x | NOT STARTED | `variants.zig` covers x86/aarch64; others get `generic` only |
 | 15 | RoPE: angle tables, linear/llama3/yarn | DONE | tables in legacy stack (22× microbench, v1.1.0); engine implements none/linear/llama3/yarn (YaRN blend bug fixed in 1.1.1) |
@@ -159,9 +159,10 @@ Plan items that say "retain the previous optimization" (§9.2, §15, §17, §20)
 |:--|:--|:--|:--|
 | 57 | CUDA | **PARTIAL** (engine, released in 2.0.0) + legacy standalone module | **Engine** (2.0.0): `src/cuda/engine.zig` + device code `src/cuda_device.zig` (Zig → PTX by `zig build`, no toolkit; built for sm_70 and sm_80). All 26 formats run (f16 tensor cores `gemm_tc_*`); **integer tensor cores** (`mma.s8`) and `dp4a` GEMVs for Q8_0, Q4_0/1, Q5_0/1, Q4_K, Q5_K, Q6_K; flash-attention prompt kernel (`attention_tc_*`, head 64/128), warp split-KV decode attention, CUDA graphs for decode, partial offload. Parity vs CPU on the RTX 3050 (llama/qwen2/qwen3 × f32/Q8_0, head sizes 16/64/128, all formats against f64); perplexity within 0.3 % of llama.cpp. Measured against llama.cpp CUDA (4 real models, `benchmarks/results/2026-10-21-four-models.md`): prefill 97 % (Q8_0) and 74-77 % (Q4_K_M, three models), decode 92-98 %; final run `benchmarks/results/2026-10-21b-four-models.md`, hk `57948cf`. **Gaps:** one device; below sm_80 only portable kernels (untested); K-quant prompts ~25 % behind; no kernel fusion; formats outside the eight use f16 tensor cores. **Legacy** `src/cuda.zig` kernels (f32/q8_0/q4_0 GEMV from `hk_kernels.cu`) are kept only for `hk-gpu-bench` and `test-cuda`. |
 | 60 | Vulkan | PARTIAL | whole-model or partial (leading layers) on one device, SPIR-V checked in, `-ngl N`; **cooperative-matrix prompt GEMM and attention** (`VK_KHR_cooperative_matrix`, 32-wide subgroups), split-KV decode attention; one NVIDIA card tested. Against llama.cpp Vulkan: prefill 69 % (Q8_0) to 44 % (K-quants), decode 83 % (Q8_0) to 59 % (K-quants). No integer-dot/int8 matrix path, no async queues; AMD/Intel not run |
-| 58, 59, 61–63 | ROCm, Metal, DirectML/D3D12, Intel XPU/oneAPI/OpenVINO, Qualcomm QNN | NOT STARTED | Metal docs: would need Apple hardware |
-| 64–66 | Android, iOS, macOS | NOT STARTED / cross-compile only | macOS and Windows targets cross-compile in CI; never run. Java JNI glue exists (`bindings/java/jni`), not an Android package |
-| 67–69 | Linux / Windows / BSD | PARTIAL | Linux is the only run platform; Windows/macOS cross-compiled |
+| 58, 61–63 | ROCm, DirectML/D3D12, Intel XPU/oneAPI/OpenVINO, Qualcomm QNN | NOT STARTED | No implementation in this work |
+| 59, 66 | Metal | PARTIAL | Dense Qwen3 inference verified on one Apple M4. Mapped weights, persistent GPU resources, KV cache, command batching, SIMD attention, split-KV, BF16 vectorization and parallel RMSNorm. Explicit opt-in. Quantized kernels and multiple sequences unsupported. |
+| 64–66 | Android, iOS, macOS | PARTIAL | CPU and experimental Metal tested on one Apple M4. Android and iOS execution unverified. Java JNI glue exists (`bindings/java/jni`). |
+| 67–69 | Linux / Windows / BSD | PARTIAL | Linux tested, Windows cross-compiled. See rows 64–66 for macOS. |
 | 70–71 | WASM/WebGPU, embedded | NOT STARTED | |
 | 72 | Backend auto-selection | PARTIAL | `backend/select.zig`: pure planner (candidates in preference order, rejection reasons, 90 % of free memory, partial offload of the largest fitting layer prefix, `--gpu-layers`), `--backend auto|cpu|vulkan|cuda` / `HK_BACKEND`. Order is fixed by one measurement (CUDA first with tensor cores, else Vulkan), not benchmarked per run |
 | 73 | Heterogeneous / partial offload | PARTIAL | Leading layers on a Vulkan or CUDA device, the rest + embedding + output on the CPU (hidden state crosses once per pass); parity tests on both devices. Not done: choosing which layers (always a prefix), multi-device, KV offload |
@@ -217,7 +218,7 @@ Plan items that say "retain the previous optimization" (§9.2, §15, §17, §20)
 | Milestone | Done | Not done |
 |:--|:--|:--|
 | **2.0 Unified Runtime** | CPU executor peer struct; `backend.Device` (Vulkan, CUDA); capability table; planner with partial offload; `--backend`; CUDA engine (tensor/integer cores, graphs); Vulkan cooperative matrices; kernel-stack unification; §148 contract | measured per-run device choice; fusion; Vulkan K-quant speed. **Released 2026-10-21 (`v2.0.0`; CI green on all three OSes, packages published)** |
-| **2.1 HW Acceleration** | — | everything (no Tensor Cores, sparse TC, ROCm, Metal, coop matrices, XPU, DirectML, mobile) |
+| **2.1 HW Acceleration** | Experimental Metal on one M4 | Wider Metal coverage, Tensor Cores, sparse TC, ROCm, coop matrices, XPU, DirectML, mobile |
 | **2.2 Model Compat** | Llama/Mistral(no SWA)/Qwen2/Qwen3 execute | Gemma, Phi, SWA, MoE, SSM, multimodal, descriptor-driven registry |
 | **2.3 Server Runtime** | slot scheduler, shared prompt cache | continuous batching proper, paged KV, speculative decoding, distributed, multi-GPU |
 | **2.4 Universal Format** | checksum, crash-safe edits, atomic writes (uncommitted) | v2 spec, signatures, backend layouts, external refs, registry |

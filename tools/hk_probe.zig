@@ -63,7 +63,7 @@ pub fn main(init: std.process.Init) !void {
     var gpu_mode: hk.engine.model.GpuMode = if (want_gpu) .on else .off;
     if (init.environ_map.get("HK_BACKEND")) |v| {
         backend = std.meta.stringToEnum(hk.backend.select.Choice, v) orelse {
-            std.debug.print("HK_BACKEND must be auto, cpu, vulkan or cuda\n", .{});
+            std.debug.print("HK_BACKEND must be auto, cpu, vulkan, cuda or metal\n", .{});
             return error.BadUsage;
         };
         gpu_mode = if (backend == .cpu) .off else .on;
@@ -188,7 +188,7 @@ fn bench(allocator: std.mem.Allocator, io: std.Io, model: *hk.engine.Model, n_pr
     if (vkEngine(model)) |g| if (gpu_profile) g.enableProfiling() catch {};
     if (gpu_profile) if (model.gpu) |dev| switch (dev) {
         .cuda => |e| e.enablePassTiming() catch {},
-        .vulkan => {},
+        .vulkan, .metal => {},
     };
     if (cuda_profile) hk.cuda.profiling.enable() catch |e| std.debug.print("cuda profiling unavailable: {s}\n", .{@errorName(e)});
     printMem(io, "loaded");
@@ -241,7 +241,7 @@ fn bench(allocator: std.mem.Allocator, io: std.Io, model: *hk.engine.Model, n_pr
     }
     if (gpu_profile) if (model.gpu) |dev| switch (dev) {
         .cuda => |e| std.debug.print("cuda host time: {d} passes, issuing launches {d:.1} ms, waiting for results {d:.1} ms; gpu time of the passes read back by logits {d:.1} ms\n", .{ e.prof_passes, e.prof_launch_s * 1e3, e.prof_wait_s * 1e3, e.prof_gpu_ms }),
-        .vulkan => {},
+        .vulkan, .metal => {},
     };
     if (vkEngine(model)) |g| if (g.tq != null) {
         const names = [_][]const u8{ "embed", "norm", "mmv", "mm", "rope", "attn", "swiglu", "add", "qact" };
@@ -377,7 +377,7 @@ fn vkEngine(model: *hk.engine.Model) ?*hk.gpu.Engine {
     const dev = model.gpu orelse return null;
     return switch (dev) {
         .vulkan => |e| e,
-        .cuda => null,
+        .cuda, .metal => null,
     };
 }
 

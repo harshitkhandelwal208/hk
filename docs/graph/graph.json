@@ -5,18 +5,18 @@
  "stats": {
   "curated_nodes": 79,
   "curated_edges": 152,
-  "file_nodes": 184,
-  "import_edges": 426,
+  "file_nodes": 187,
+  "import_edges": 437,
   "unowned_files": 1,
   "status_counts": {
    "done": 9,
    "partial": 16,
-   "in-progress": 2,
+   "in-progress": 3,
    "prototype": 8,
    "storage-only": 1,
    "legacy": 1,
    "untested-hw": 0,
-   "not-started": 22
+   "not-started": 21
   }
  },
  "nodes": [
@@ -697,15 +697,17 @@
   },
   {
    "id": "backend-metal",
-   "type": "planned",
+   "type": "backend",
    "label": "Metal backend",
-   "status": "not-started",
+   "status": "in-progress",
    "plan": [
     59,
     66
    ],
-   "paths": [],
-   "note": "Needs Apple hardware."
+   "paths": [
+    "src/metal"
+   ],
+   "note": "Experimental dense Qwen3 inference verified on one Apple M4. Explicit Metal selection, mapped weights, command batching and SIMD. No quantized kernels."
   },
   {
    "id": "backend-rocm",
@@ -1581,7 +1583,7 @@
    "type": "file",
    "label": "src/backend/backend.zig",
    "lang": "zig",
-   "loc": 209,
+   "loc": 258,
    "owner": "backend-abstraction"
   },
   {
@@ -1589,7 +1591,7 @@
    "type": "file",
    "label": "src/backend/caps.zig",
    "lang": "zig",
-   "loc": 67,
+   "loc": 72,
    "owner": "backend-abstraction"
   },
   {
@@ -1597,7 +1599,7 @@
    "type": "file",
    "label": "src/backend/select.zig",
    "lang": "zig",
-   "loc": 398,
+   "loc": 403,
    "owner": "backend-abstraction"
   },
   {
@@ -1821,7 +1823,7 @@
    "type": "file",
    "label": "src/engine/model.zig",
    "lang": "zig",
-   "loc": 344,
+   "loc": 409,
    "owner": "engine"
   },
   {
@@ -1985,6 +1987,30 @@
    "owner": "format-core"
   },
   {
+   "id": "file:src/metal/device.zig",
+   "type": "file",
+   "label": "src/metal/device.zig",
+   "lang": "zig",
+   "loc": 296,
+   "owner": "backend-metal"
+  },
+  {
+   "id": "file:src/metal/engine.zig",
+   "type": "file",
+   "label": "src/metal/engine.zig",
+   "lang": "zig",
+   "loc": 756,
+   "owner": "backend-metal"
+  },
+  {
+   "id": "file:src/metal/metal.zig",
+   "type": "file",
+   "label": "src/metal/metal.zig",
+   "lang": "zig",
+   "loc": 2435,
+   "owner": "backend-metal"
+  },
+  {
    "id": "file:src/nf4.zig",
    "type": "file",
    "label": "src/nf4.zig",
@@ -2125,7 +2151,7 @@
    "type": "file",
    "label": "src/root.zig",
    "lang": "zig",
-   "loc": 81,
+   "loc": 92,
    "owner": "c-abi"
   },
   {
@@ -2285,7 +2311,7 @@
    "type": "file",
    "label": "tests/cli_tests.zig",
    "lang": "zig",
-   "loc": 399,
+   "loc": 411,
    "owner": "cli"
   },
   {
@@ -2421,7 +2447,7 @@
    "type": "file",
    "label": "tests/test_gpu.zig",
    "lang": "zig",
-   "loc": 481,
+   "loc": 484,
    "owner": "tests-suite"
   },
   {
@@ -2565,7 +2591,7 @@
    "type": "file",
    "label": "tools/hk_cli.zig",
    "lang": "zig",
-   "loc": 2118,
+   "loc": 2117,
    "owner": "cli"
   },
   {
@@ -4143,6 +4169,21 @@
    "type": "implemented_by"
   },
   {
+   "s": "backend-metal",
+   "t": "file:src/metal/device.zig",
+   "type": "implemented_by"
+  },
+  {
+   "s": "backend-metal",
+   "t": "file:src/metal/engine.zig",
+   "type": "implemented_by"
+  },
+  {
+   "s": "backend-metal",
+   "t": "file:src/metal/metal.zig",
+   "type": "implemented_by"
+  },
+  {
    "s": "tests-suite",
    "t": "file:tests/conftest.py",
    "type": "implemented_by"
@@ -4795,6 +4836,11 @@
   {
    "s": "file:src/backend/backend.zig",
    "t": "file:src/engine/weights.zig",
+   "type": "imports"
+  },
+  {
+   "s": "file:src/backend/backend.zig",
+   "t": "file:src/metal/engine.zig",
    "type": "imports"
   },
   {
@@ -5638,6 +5684,46 @@
    "type": "imports"
   },
   {
+   "s": "file:src/metal/engine.zig",
+   "t": "file:src/engine/config.zig",
+   "type": "imports"
+  },
+  {
+   "s": "file:src/metal/engine.zig",
+   "t": "file:src/engine/kv.zig",
+   "type": "imports"
+  },
+  {
+   "s": "file:src/metal/engine.zig",
+   "t": "file:src/engine/ops.zig",
+   "type": "imports"
+  },
+  {
+   "s": "file:src/metal/engine.zig",
+   "t": "file:src/engine/weights.zig",
+   "type": "imports"
+  },
+  {
+   "s": "file:src/metal/engine.zig",
+   "t": "file:src/format.zig",
+   "type": "imports"
+  },
+  {
+   "s": "file:src/metal/engine.zig",
+   "t": "file:src/metal/device.zig",
+   "type": "imports"
+  },
+  {
+   "s": "file:src/metal/engine.zig",
+   "t": "file:src/quant.zig",
+   "type": "imports"
+  },
+  {
+   "s": "file:src/metal/engine.zig",
+   "t": "file:src/reader.zig",
+   "type": "imports"
+  },
+  {
    "s": "file:src/ops.zig",
    "t": "file:src/engine/abi_ops.zig",
    "type": "imports"
@@ -5990,6 +6076,16 @@
   {
    "s": "file:src/root.zig",
    "t": "file:src/metadata.zig",
+   "type": "imports"
+  },
+  {
+   "s": "file:src/root.zig",
+   "t": "file:src/metal/device.zig",
+   "type": "imports"
+  },
+  {
+   "s": "file:src/root.zig",
+   "t": "file:src/metal/engine.zig",
    "type": "imports"
   },
   {
@@ -6456,6 +6552,11 @@
   },
   {
    "s": "backend-abstraction",
+   "t": "backend-metal",
+   "imports": 1
+  },
+  {
+   "s": "backend-abstraction",
    "t": "backend-vulkan",
    "imports": 3
   },
@@ -6507,6 +6608,26 @@
   {
    "s": "backend-cuda-standalone",
    "t": "format-core",
+   "imports": 1
+  },
+  {
+   "s": "backend-metal",
+   "t": "engine",
+   "imports": 3
+  },
+  {
+   "s": "backend-metal",
+   "t": "format-core",
+   "imports": 2
+  },
+  {
+   "s": "backend-metal",
+   "t": "kv-cache",
+   "imports": 1
+  },
+  {
+   "s": "backend-metal",
+   "t": "quant-formats",
    "imports": 1
   },
   {

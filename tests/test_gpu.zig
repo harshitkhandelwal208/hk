@@ -93,6 +93,7 @@ fn expectedKind(backend: Choice) hk.backend.Kind {
     return switch (backend) {
         .vulkan => .vulkan,
         .cuda => .cuda,
+        .metal => .metal,
         else => unreachable,
     };
 }
@@ -155,11 +156,11 @@ fn checkSlots(backend: Choice) !void {
     const Item = hk.engine.Item;
     // Pass 1: A and B each get a 3 token prompt in one batch. Pass 2: one new token each, at different positions.
     const p1 = [_]Item{
-        .{ .kv = &a, .token = 3, .pos = 0 }, .{ .kv = &a, .token = 17, .pos = 1 }, .{ .kv = &a, .token = 5, .pos = 2 },
+        .{ .kv = &a, .token = 3, .pos = 0 },  .{ .kv = &a, .token = 17, .pos = 1 }, .{ .kv = &a, .token = 5, .pos = 2 },
         .{ .kv = &b, .token = 29, .pos = 0 }, .{ .kv = &b, .token = 11, .pos = 1 },
     };
     const c1 = [_]Item{
-        .{ .kv = &ca, .token = 3, .pos = 0 }, .{ .kv = &ca, .token = 17, .pos = 1 }, .{ .kv = &ca, .token = 5, .pos = 2 },
+        .{ .kv = &ca, .token = 3, .pos = 0 },  .{ .kv = &ca, .token = 17, .pos = 1 }, .{ .kv = &ca, .token = 5, .pos = 2 },
         .{ .kv = &cb, .token = 29, .pos = 0 }, .{ .kv = &cb, .token = 11, .pos = 1 },
     };
     try dev.forwardItems(&p1);
@@ -224,6 +225,7 @@ fn checkLongContext(backend: Choice, head_dim: usize) !void {
     switch (dev.gpu.?) {
         .cuda => |e| e.slice_positions = 400,
         .vulkan => {},
+        .metal => unreachable,
     }
     const prompt_len = 700;
     var prompt: [prompt_len]u32 = undefined;
@@ -290,6 +292,7 @@ fn checkPromptAttention(head_dim: usize, backend: Choice, q8: bool) !void {
     switch (dev.gpu.?) {
         .vulkan => |e| if (std.mem.startsWith(u8, e.matmulPath(), "cooperative")) try std.testing.expect(e.promptAttentionIsCooperative()),
         .cuda => |e| if (hk.cuda.hasTensorCores()) try std.testing.expect(e.promptAttentionIsTensor()),
+        .metal => unreachable,
     }
 
     var prompt: [190]u32 = undefined;

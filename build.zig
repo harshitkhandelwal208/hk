@@ -21,7 +21,16 @@ pub fn build(b: *std.Build) void {
         "Kernel instruction set levels to build: all, fallback, or a comma separated list (default: all, fallback for Debug)",
     ) orelse if (optimize == .debug) "fallback" else "all";
 
+    const hk_metal_sdk = b.option([]const u8, "metal-sdk", "macOS SDK path to enable the experimental Metal backend and tests");
+
+    const metal_enabled =
+        target.result.os.tag == .macos and
+        target.result.cpu.arch == .aarch64 and
+        hk_metal_sdk != null;
+
     const build_opts = b.addOptions();
+
+    build_opts.addOption(bool, "metal", metal_enabled);
     build_opts.addOption(bool, "cuda", cuda_enabled);
     const build_opts_mod = build_opts.createModule();
 
@@ -162,6 +171,68 @@ pub fn build(b: *std.Build) void {
         });
         const t = b.addTest(.{ .name = suite.name, .root_module = mod });
         test_step.dependOn(&b.addRunArtifact(t).step);
+    }
+
+    // Opt-in Metal correctness tests on native Apple Silicon.
+    if (hk_metal_sdk) |sdk| {
+        if (target.result.os.tag != .macos or
+            target.result.cpu.arch != .aarch64 or
+            @import("builtin").os.tag != .macos)
+        {
+            @panic("The experimental Metal backend and tests require native Apple Silicon macOS");
+        }
+
+        const objc = b.addSystemCommand(&.{
+            "xcrun", "-sdk",  "macosx",     "clang",
+            "-arch", "arm64", "-fobjc-arc", "-c",
+        });
+        objc.addFileArg(b.path("src/metal/metal_host.m"));
+        objc.addArg("-o");
+        const host_obj = objc.addOutputFileArg("metal_host.o");
+
+        const metal_mod = b.createModule(.{
+            .root_source_file = b.path("src/metal/metal.zig"),
+            .target = target,
+            .optimize = optimize,
+            .link_libc = true,
+        });
+
+        hk_mod.addObjectFile(host_obj);
+        hk_mod.link_libc = true;
+
+        metal_mod.addImport("hk", hk_mod);
+
+        const metal_options = b.addOptions();
+        const model_path = b.option(
+            []const u8,
+            "metal-model",
+            "Optional HK model for Metal weight parity tests",
+        ) orelse "";
+
+        metal_options.addOption([]const u8, "model_path", model_path);
+        metal_mod.addImport("metal_options", metal_options.createModule());
+
+        hk_mod.addFrameworkPath(.{
+            .cwd_relative = b.fmt("{s}/System/Library/Frameworks", .{sdk}),
+        });
+        hk_mod.addLibraryPath(.{
+            .cwd_relative = b.fmt("{s}/usr/lib", .{sdk}),
+        });
+
+        hk_mod.linkFramework("Metal", .{});
+        hk_mod.linkFramework("Foundation", .{});
+        hk_mod.linkSystemLibrary("objc", .{});
+
+        const metal_tests = b.addTest(.{
+            .name = "hk-metal-tests",
+            .root_module = metal_mod,
+        });
+
+        const run_metal = b.addRunArtifact(metal_tests);
+        run_metal.has_side_effects = true;
+
+        const metal_step = b.step("test-metal", "Run Metal GPU correctness tests");
+        metal_step.dependOn(&run_metal.step);
     }
 
     // End to end tests of the command line and the server, run against the installed executable.

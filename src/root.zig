@@ -20,6 +20,17 @@ pub const hub = @import("hub.zig");
 pub const chat = @import("chat.zig");
 pub const server = @import("server.zig");
 pub const engine = @import("engine.zig");
+
+pub const metal_engine = if (@import("build_options").metal)
+    @import("metal/engine.zig")
+else
+    struct {};
+
+pub const metal_device = if (@import("build_options").metal)
+    @import("metal/device.zig")
+else
+    struct {};
+
 pub const sparsity = @import("sparsity.zig");
 pub const tiling = @import("tiling.zig");
 pub const platform = @import("platform.zig");

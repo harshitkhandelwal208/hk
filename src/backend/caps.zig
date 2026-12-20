@@ -17,7 +17,7 @@ const weights_mod = @import("../engine/weights.zig");
 
 pub const StorageType = format.StorageType;
 
-pub const Target = enum { cpu, vulkan, cuda };
+pub const Target = enum { cpu, vulkan, cuda, metal };
 
 pub const Level = enum { none, decode, full };
 
@@ -28,6 +28,10 @@ pub fn weightFormat(target: Target, t: StorageType) Level {
         .vulkan => if (vk_engine.supports(t)) .full else .none,
         // Matrix-vector kernels only: a prompt is processed as repeated decode steps until a batched kernel exists.
         .cuda => if (cuda_engine.supports(t)) .decode else .none,
+        .metal => switch (t) {
+            .f32, .f16, .bf16 => .full,
+            else => .none,
+        },
     };
 }
 
@@ -36,6 +40,7 @@ pub fn apiName(target: Target) []const u8 {
         .cpu => "CPU",
         .vulkan => "Vulkan",
         .cuda => "CUDA",
+        .metal => "Metal",
     };
 }
 

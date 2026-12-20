@@ -9,6 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Experimental Apple Silicon Metal backend for dense Qwen3 inference. Enable with `-Dmetal-sdk` and select using `--backend metal`. Includes mapped weights, persistent GPU resources, KV caching, command batching and SIMD matrix products. Verified on one Apple M4. Quantized weights, multiple sequences and automatic selection remain unsupported.
+
+
 ### Changed
 - Authorship and contact now name me directly (Harshit Khandelwal, `harshitkhandelwal208@gmail.com`) in `SECURITY.md`, `CONTRIBUTING.md`, the README, `LICENSE`, `CITATION.cff` and the Python, npm, NuGet, crates.io and Maven package metadata, replacing "HK AI Research Team" and the `security@hk-ai.org` address. The package metadata reaches the registries with the next release.
 - The README, wiki home, repository description and package description now present hk as one project that is both a fast runtime and a model format with bigger ambitions (zero-copy mmap, 2:4 sparse storage, Net2Net growth, in-file version history, self-learning loops), with a status for each.

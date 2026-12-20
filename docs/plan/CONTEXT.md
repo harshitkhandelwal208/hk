@@ -30,7 +30,8 @@ Repo: `github.com/harshitkhandelwal208/hk` · Apache-2.0 · packages: PyPI `hknt
 | Formats | 26 weight storage formats decoded; CPU kernel for every one; Vulkan decodes a subset |
 | CPU perf | prefill 91–240 % of llama.cpp (faster on 8/10 models), decode 92–100 %, private RSS 5–9× lower |
 | GPU | Vulkan whole-model-on-one-device; one NVIDIA card tested; slower than llama.cpp's Vulkan |
-| Not present | CUDA in the engine, Metal, ROCm, NPU, MoE, SWA, multimodal, grammar, speculative decoding, distributed, sparse execution, signatures, `hk quantize` |
+| Experimental Metal | Explicit selection on Apple Silicon. Dense Qwen3 tested on one M4. See HANDOFF. |
+| Not present | CUDA in the engine, ROCm, NPU, MoE, SWA, multimodal, grammar, speculative decoding, distributed, sparse execution, signatures, `hk quantize` |
 | Research half | Python prototypes (Net2Net growth, lineage, 2:4 storage, LoRA/QLoRA, SPIN, self-training) — unit-tested on small models only |
 | Tests | `zig build test`: 148/148 (Debug, ReleaseFast, v3, baseline); e2e 24/24; bindings 8 suites; `pytest` 97 passed / 3 skipped (verified 2026-10-20) |
 
@@ -122,7 +123,7 @@ Dependency order (§151): `FORMAT → MMAP → QUANT CORE → CPU KERNELS → GR
 → NPU → MOBILE → DISTRIBUTED → ARCH EXPANSION → SERVER FEATURES → ADV. QUANT → SPARSITY EXEC → TRAINING →
 ADAPTIVE GROWTH → LINEAGE → SELF-TRAINING → SELF-PLAY → ARCH SEARCH`.
 
-We are at: FORMAT hardening (integrity + crash safety, in flight) with CPU kernels and a Vulkan backend already
+Historical snapshot before the Metal work (see HANDOFF for current progress): FORMAT hardening (integrity + crash safety, in flight) with CPU kernels and a Vulkan backend already
 standing; the graph/model abstraction and backend abstraction (the gate to CUDA/Metal/ROCm) do not exist.
 Kernel priority (§153): GEMV, GEMM, attention, RMSNorm, RoPE, SwiGLU, KV ops, embedding, LM head, sampling.
 Memory priority (§154): mapped weights, quantized execution, KV segmentation, buffer reuse, residency, partial

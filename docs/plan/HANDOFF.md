@@ -10,6 +10,13 @@ verified; when a "Now" item is finished, move one line of it to the log and dele
 
 ## Now
 
+### Experimental Apple Metal backend
+
+- One M4 ran Qwen3-0.6B BF16 with explicit `--backend metal`. Single sequence, whole network, dense weights only. Other Apple hardware and serving unverified.
+- Before review edits, 34/34 Metal tests passed (peak RSS 1G). The separate 35-test fusion trial was discarded.
+- Retained command batching, SIMD projections and attention, split-KV, packed BF16 and parallel RMSNorm. See `benchmarks/results/2026-12-21-metal-m4-final.md` for matched CPU timings and memory.
+- Next, verify the checkout with `zig build test-metal -Dmetal-sdk="$(xcrun --sdk macosx --show-sdk-path)" -Dmetal-model="$HOME/.cache/hk/models/Qwen--Qwen3-0.6B/Qwen3-0.6B.hk" -Doptimize=ReleaseFast --summary all`. Record any remaining platform checks separately.
+
 ### 0. HK 2.0.0 is released (2026-10-21)
 
 PR #5 (`feat/hk-2.0-backends`) was merged into `main` by the owner (ruleset bypass; merge commit `030ba32`, tree identical to the tested `16f765e`). Tag `v2.0.0`
@@ -153,3 +160,21 @@ Plan: `~/.claude/plans/snug-foraging-quasar.md` (approved 2026-10-20). Checklist
 - Owner merged PR #5 (override), I tagged `v2.0.0` on `030ba32`; release workflow green (see Now §0). Verified before tagging: `origin/main` tree equals the tested tree; Debug/ReleaseFast/v3/baseline 196/196, e2e 26/26, bindings 8 suites, pytest 97 passed / 3 skipped.
 - Branch `docs/readme-landing`: repo root cleaned, `graphify-out/` committed, README/CONTRIBUTING/HANDOFF rewritten; `gen_graph.py --check` is run before the commit. Not run: a fresh `pip install hknt==2.0.0` / `npm install hkntf` smoke test.
 - Merged PR #6 (admin bypass, owner-authorised for that PR) and updated the About blurb. Refreshed both graphs (`graphify update .`: 5,742 nodes, 11,135 edges; `gen_graph.py --check` 0 errors). CI on `main` after the merge was still running when this was written.
+
+
+### 2026-12-20 — Metal prototype
+- Verified native Metal execution and f32 GEMV on Apple M4.
+- Added src/metal/ and an opt-in Metal correctness test.
+- No commits, pushes or releases.
+
+### 2026-12-20 — experimental Metal inference milestone
+- Implemented and tested the Metal device bridge, mapped weights, dense kernels,
+  transformer execution, persistent KV cache, backend selection and CLI generation.
+- Tested on Apple M4 only. CPU and Metal produced identical text in three
+  paired runs after the retained optimizations.
+- Full regression and guard mutation checks after integration still pending.
+
+### 2026-12-21 — Apple M4 review
+- CPU and Metal picked the same highest-scoring token at six prompt lengths through 1025 tokens. CPU prefill led at all three benchmark lengths. Metal median decode led at 16 and 256 tokens.
+- Added scalar alignment validation in `Resources.matrix` and explicit Metal selection coverage in the CLI tests.
+- Isolated macOS copy passed Debug tests, ReleaseFast tests and e2e with and without Metal, 35/35 Metal tests, the alignment mutation check and graph validation. Python, bindings and cross-platform checks were not run in this review.

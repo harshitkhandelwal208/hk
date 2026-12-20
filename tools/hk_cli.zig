@@ -1732,7 +1732,7 @@ const usage_gen =
     \\                        stay on the CPU; N at or above the layer count means the whole model. Without
     \\                        N the whole model goes if it fits, otherwise as many layers as do (with --backend
     \\                        or HK_GPU=1). 0 is the CPU.
-    \\      --backend B       auto | cpu | vulkan | cuda (also HK_BACKEND). auto uses a device when the model
+    \\      --backend B       auto | cpu | vulkan | cuda | metal (also HK_BACKEND). auto uses a device when the model
     \\                        fits and says why when it does not; naming a device fails if it cannot be used.
     \\
 ;
@@ -1744,7 +1744,7 @@ const BackendChoice = hk.backend.select.Choice;
 /// Parses a `--backend` / HK_BACKEND value, or says what is accepted.
 fn parseBackend(text: []const u8, what: []const u8) !BackendChoice {
     return std.meta.stringToEnum(BackendChoice, text) orelse {
-        std.debug.print("Error: {s} takes auto, cpu, vulkan or cuda, not '{s}'\n", .{ what, text });
+        std.debug.print("Error: {s} takes auto, cpu, vulkan, cuda or metal, not '{s}'\n", .{ what, text });
         return error.BadUsage;
     };
 }
@@ -2115,4 +2115,3 @@ fn cmdConvertSafeTensors(in_path: []const u8, out_path: []const u8, target_st_st
     try hk.safetensors.transcodeSafeTensorsToHK(allocator, in_path, out_path, st);
     std.debug.print("Transcoding completed successfully.\n", .{});
 }
-

@@ -24,9 +24,56 @@ const config_mod = @import("../engine/config.zig");
 pub const caps = @import("caps.zig");
 pub const select = @import("select.zig");
 
-pub const Kind = enum { vulkan, cuda };
+pub const metal_enabled = @import("build_options").metal;
 
-pub const Error = vk_engine.Error || cuda_engine.Error;
+const metal_impl = if (metal_enabled)
+    @import("../metal/engine.zig")
+else
+    struct {
+        pub const Error = error{MetalUnavailable};
+
+        pub const Engine = struct {
+            max_rows: usize = 0,
+            partial: bool = false,
+            layers: []const u8 = &.{},
+
+            pub fn deviceName(_: *const Engine) []const u8 {
+                return "Unavailable";
+            }
+
+            pub fn forward(_: *Engine, _: []const Item) error{MetalUnavailable}!void {
+                return error.MetalUnavailable;
+            }
+
+            pub fn forwardPartial(
+                _: *Engine,
+                _: []const Item,
+                _: []f32,
+            ) error{MetalUnavailable}!void {
+                return error.MetalUnavailable;
+            }
+
+            pub fn logits(
+                _: *Engine,
+                _: []const usize,
+            ) error{MetalUnavailable}![]const f32 {
+                return error.MetalUnavailable;
+            }
+
+            pub fn release(
+                _: *Engine,
+                _: *const kv_mod.KvCache,
+            ) void {}
+
+            pub fn deinit(_: *Engine) void {}
+        };
+    };
+
+pub const MetalEngine = metal_impl.Engine;
+
+pub const Kind = enum { vulkan, cuda, metal };
+
+pub const Error = vk_engine.Error || cuda_engine.Error || metal_impl.Error;
 
 pub const Item = kv_mod.Item;
 
@@ -128,6 +175,7 @@ pub fn probeCuda(
 pub const Device = union(Kind) {
     vulkan: *vk_engine.Engine,
     cuda: *cuda_engine.Engine,
+    metal: *MetalEngine,
 
     pub fn kind(self: Device) Kind {
         return std.meta.activeTag(self);
@@ -138,6 +186,7 @@ pub const Device = union(Kind) {
         return switch (self) {
             .vulkan => "Vulkan",
             .cuda => "CUDA",
+            .metal => "Metal",
         };
     }
 

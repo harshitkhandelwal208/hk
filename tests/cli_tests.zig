@@ -364,7 +364,7 @@ test "backend flag: cpu runs, an unknown value and a missing backend are refused
         const r = try hk(&.{ "run", m.plain, "hi", "--backend", "bogus" }, null);
         defer r.deinit(gpa);
         try std.testing.expect(!r.ok());
-        try std.testing.expect(contains(r.stderr, "takes auto, cpu, vulkan or cuda"));
+        try std.testing.expect(contains(r.stderr, "takes auto, cpu, vulkan, cuda or metal"));
     }
     {
         // Naming a device means "use it or fail": either it ran on CUDA, or it failed saying CUDA was the problem.
@@ -376,6 +376,18 @@ test "backend flag: cpu runs, an unknown value and a missing backend are refused
         } else {
             try std.testing.expect(contains(r.stderr, "CUDA"));
         }
+    }
+}
+
+test "explicit Metal selection runs on Metal or explains the refusal" {
+    var m = try Models.make();
+    defer m.deinit();
+    const r = try hk(&.{ "run", m.plain, "hi", "-n", "2", "--temp", "0", "--backend", "metal" }, null);
+    defer r.deinit(gpa);
+    if (r.ok()) {
+        try std.testing.expect(contains(r.stderr, "(Metal)"));
+    } else {
+        try std.testing.expect(contains(r.stderr, "Metal"));
     }
 }
 

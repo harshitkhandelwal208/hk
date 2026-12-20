@@ -26,6 +26,7 @@ pub const Choice = enum {
     cpu,
     vulkan,
     cuda,
+    metal,
 
     pub fn wants(self: Choice, target: Target) bool {
         return switch (self) {
@@ -33,6 +34,7 @@ pub const Choice = enum {
             .cpu => target == .cpu,
             .vulkan => target == .vulkan,
             .cuda => target == .cuda,
+            .metal => target == .metal,
         };
     }
 };
@@ -49,7 +51,7 @@ pub fn wants(choice: Choice) Wants {
     return switch (choice) {
         .cpu => .{ .device = false, .required = false },
         .auto => .{ .device = true, .required = false },
-        .vulkan, .cuda => .{ .device = true, .required = true },
+        .vulkan, .cuda, .metal => .{ .device = true, .required = true },
     };
 }
 
@@ -215,6 +217,9 @@ pub fn plan(in: Inputs) Plan {
     if (!asked_target_present) switch (in.choice) {
         .vulkan => p.reject(.vulkan, .{ .unavailable = "this build has no Vulkan backend" }),
         .cuda => p.reject(.cuda, .{ .unavailable = "this build has no CUDA backend" }),
+        .metal => p.reject(.metal, .{
+            .unavailable = "Metal requires an Apple Silicon Metal build",
+        }),
         .auto, .cpu => {},
     };
     return p;
